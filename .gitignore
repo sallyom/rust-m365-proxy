@@ -1,0 +1,6 @@
+**/target/
+**/.env
+**/*.tgz
+**/cli.tgz
+*.pem
+*.key

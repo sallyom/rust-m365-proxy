@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenClaw gateway inside the OpenShell agent sandbox
+After=network-online.target openshell.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cloud-user
+Environment=HOME=/home/cloud-user
+ExecStart=/usr/local/bin/openshell sandbox exec --no-tty --name taj2 --env PATH=/sandbox/bin:/usr/local/bin:/usr/bin:/bin -- openclaw gateway run --allow-unconfigured --bind lan --port 18789
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Forward the OpenClaw dashboard out of the OpenShell sandbox
+After=network-online.target openshell.service openclaw-gateway.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cloud-user
+Environment=HOME=/home/cloud-user
+ExecStart=/usr/local/bin/openshell forward service --local 0.0.0.0:18789 --target-port 18789 taj2
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

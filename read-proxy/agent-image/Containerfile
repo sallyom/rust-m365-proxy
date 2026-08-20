@@ -1,0 +1,15 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+USER root
+COPY agent-image/cli.tgz /tmp/cli-microsoft365.tgz
+RUN npm install --global /tmp/cli-microsoft365.tgz \
+    && rm -f /tmp/cli-microsoft365.tgz \
+    && m365 version
+COPY forwarders/agent-forwarder.mjs /opt/m365/agent-forwarder.mjs
+COPY agent-image/m365-loopback-wrapper.sh /sandbox/bin/m365
+COPY agent-image/SKILL.md /sandbox/.openclaw/workspace/skills/microsoft365/SKILL.md
+RUN chmod 0755 /opt/m365/agent-forwarder.mjs /sandbox/bin/m365 \
+    && chown -R sandbox:sandbox /sandbox/.openclaw
+
+USER sandbox

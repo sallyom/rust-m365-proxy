@@ -1,0 +1,25 @@
+display_name: Microsoft 365 inter-VM proxy
+description: Lets the agent sandbox reach the integrations-VM M365 proxy while Gateway A substitutes the static inter-VM bearer
+category: data
+credentials:
+  - name: bearer
+    description: Static bearer accepted by the integrations-VM Microsoft 365 proxy
+    env_vars: [CLIMICROSOFT365_ACCESS_TOKEN]
+    required: true
+    auth_style: header
+    header_name: X-M365-Read-Bearer
+    refresh:
+      strategy: static
+discovery:
+  credentials: [bearer]
+endpoints:
+  - host: taj2-int-m365-read.saw-taj2.svc.cluster.local
+    port: 18790
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+binaries:
+  - /usr/local/bin/node
+  - /usr/bin/node
+  - /usr/bin/node-22
+version: 1
