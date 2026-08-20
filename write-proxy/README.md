@@ -14,8 +14,8 @@ OpenClaw
   └─ user confirms exact proposal ID
        │
        ▼
-m365-draft approve ── bearer placeholder ──► agent forwarder (agent VM)
-       ── OpenShell substitutes inter-VM capability ──► integration forwarder
+m365-draft approve ── Authorization: Bearer capability ──► agent forwarder (agent VM)
+       ──► integration forwarder
        ──► draft-only Rust proxy (integration VM sandbox)
        ── Graph token placeholder ──► OpenShell substitutes OAuth token
        ──► POST graph.microsoft.com/v1.0/me/messages
@@ -26,6 +26,10 @@ m365-draft propose-send (local only) ──► separate user confirmation
 ```
 
 The real Graph access and refresh tokens live only in the integration VM's OpenShell provider. The agent VM has only a separate, static inter-VM capability. Breaking out of the OpenClaw sandbox therefore does not reveal the Microsoft credential. Defense is layered: both forwarders require the exact method/path, the Rust proxy authenticates the inter-VM capability and validates/re-serializes a strict draft schema, and the integration OpenShell policy permits only the proxy binary to contact Graph.
+
+The agent-side route uses `Authorization: Bearer ...` across the VM boundary. The integration
+forwarder translates it to `X-M365-Write-Bearer` before entering OpenShell's exposed-service
+virtual host, where `Authorization` is reserved. The Rust proxy accepts either form.
 
 The approval separation in `agent-tool/SKILL.md` is an agent workflow control. Independently, the proxy permits only create-draft and send-identified-draft shapes; send bodies must be empty. A future milestone can make approval itself cryptographically or externally enforced rather than relying on the skill/tool boundary.
 

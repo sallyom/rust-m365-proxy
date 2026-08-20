@@ -45,14 +45,26 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
 }
 
 fn authenticated(request: &Request<Incoming>, expected: &[u8; 32]) -> bool {
-    let Some(value) = request
-        .headers()
+    let headers = request.headers();
+    let raw = headers
         .get("x-m365-read-bearer")
         .and_then(|value| value.to_str().ok())
-    else {
+        .map(|value| value.trim().to_string())
+        .or_else(|| {
+            headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| {
+                    value
+                        .strip_prefix("Bearer ")
+                        .or_else(|| value.strip_prefix("bearer "))
+                })
+                .map(|value| value.trim().to_string())
+        });
+    let Some(token) = raw else {
         return false;
     };
-    constant_time_eq(&sha256(value.trim().as_bytes()), expected)
+    !token.is_empty() && constant_time_eq(&sha256(token.as_bytes()), expected)
 }
 
 fn log_denial(method: &Method, path: &str, reason: &str) {

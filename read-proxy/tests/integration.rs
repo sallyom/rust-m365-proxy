@@ -78,7 +78,7 @@ async fn replaces_bearer_preserves_prefer_and_forwards_read() {
     let address = proxy(mock_graph().await).await;
     let response = reqwest::Client::new()
         .get(format!("http://{address}/v1.0/me/events?$top=10"))
-        .header("x-m365-read-bearer", "inter-vm-token")
+        .bearer_auth("inter-vm-token")
         .header("prefer", "outlook.timezone=UTC")
         .send()
         .await
@@ -87,6 +87,18 @@ async fn replaces_bearer_preserves_prefer_and_forwards_read() {
     let body = response.text().await.unwrap();
     assert!(body.contains("\"authorized\":true"));
     assert!(body.contains("\"prefer\":true"));
+}
+
+#[tokio::test]
+async fn accepts_legacy_dedicated_bearer_header() {
+    let address = proxy(mock_graph().await).await;
+    let response = reqwest::Client::new()
+        .get(format!("http://{address}/v1.0/me/messages"))
+        .header("x-m365-read-bearer", "inter-vm-token")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
 }
 
 #[tokio::test]

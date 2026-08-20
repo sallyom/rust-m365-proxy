@@ -1,13 +1,13 @@
 display_name: Microsoft 365 inter-VM proxy
-description: Lets the agent sandbox reach the integrations-VM M365 proxy while Gateway A substitutes the static inter-VM bearer
+description: Lets the agent sandbox reach the integrations-VM M365 proxy with a static inter-VM bearer
 category: data
 credentials:
   - name: bearer
     description: Static bearer accepted by the integrations-VM Microsoft 365 proxy
     env_vars: [CLIMICROSOFT365_ACCESS_TOKEN]
     required: true
-    auth_style: header
-    header_name: X-M365-Read-Bearer
+    auth_style: bearer
+    header_name: authorization
     refresh:
       strategy: static
 discovery:

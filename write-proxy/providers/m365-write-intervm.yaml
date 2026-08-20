@@ -1,12 +1,12 @@
 display_name: Microsoft 365 write inter-VM proxy
-description: Substitutes a static capability bearer when the agent invokes the integrations-VM draft proxy
+description: Supplies a static capability bearer when the agent invokes the integrations-VM draft proxy
 category: data
 credentials:
   - name: bearer
     env_vars: [M365_WRITE_INTERVM_BEARER]
     required: true
-    auth_style: header
-    header_name: X-M365-Write-Bearer
+    auth_style: bearer
+    header_name: authorization
     refresh:
       strategy: static
 discovery:

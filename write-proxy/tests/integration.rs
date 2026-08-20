@@ -106,9 +106,23 @@ async fn request(
         .header("content-type", "application/json")
         .body(body.to_owned());
     if let Some(token) = token {
-        builder = builder.header("x-m365-write-bearer", token);
+        builder = builder.bearer_auth(token);
     }
     builder.send().await.unwrap()
+}
+
+#[tokio::test]
+async fn accepts_legacy_dedicated_bearer_header() {
+    let proxy = spawn_proxy(spawn_graph().await).await;
+    let response = reqwest::Client::new()
+        .post(format!("http://{proxy}/v1.0/me/messages"))
+        .header("x-m365-write-bearer", "write-secret")
+        .header("content-type", "application/json")
+        .body(r#"{"subject":"Review me","body":{"contentType":"Text","content":"Safe draft"}}"#)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
 }
 
 #[tokio::test]

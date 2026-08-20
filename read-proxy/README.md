@@ -2,12 +2,13 @@
 
 Credential-isolating, read-only Microsoft Graph reverse proxy for a two-VM OpenShell deployment.
 
-Gateway A holds only a static inter-VM capability bearer and gives the agent sandbox an opaque
-placeholder. A loopback forwarder converts the CLI's `Authorization` header into
-`X-M365-Read-Bearer`; Gateway A substitutes the inter-VM bearer on egress. The integration
-VM validates it, fences the Graph method and path, and sends a second OpenShell credential
-placeholder toward `graph.microsoft.com`. Gateway B owns the Entra refresh token and resolves
-that placeholder at egress.
+Gateway A holds only a static inter-VM capability bearer. The loopback forwarder preserves the
+CLI's standard `Authorization: Bearer ...` header across the VM boundary. The integration
+forwarder translates it to `X-M365-Read-Bearer` before entering OpenShell's exposed-service
+virtual host, where `Authorization` is reserved. The proxy accepts either form, validates the
+capability, fences the Graph method and path, and sends a second OpenShell credential placeholder
+toward `graph.microsoft.com`. Gateway B owns the Entra refresh token and resolves that placeholder
+at egress.
 
 ```text
 OpenClaw + m365 CLI -> agent-forwarder -> integration-forwarder
