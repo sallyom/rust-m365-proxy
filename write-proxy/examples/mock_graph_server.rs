@@ -3,8 +3,11 @@
 //! which asserts on what it receives) — this one is a real, independently runnable process to point
 //! a real `proxy-m365-write` binary's `GRAPH_API_BASE` at, so a demo or a UI harness needs no
 //! Microsoft tenant, no delegated consent, and no network. Every request it receives is logged to
-//! stdout, including the `Authorization` header, so the demo can show that the *injected* Graph
-//! token — never the caller's own inter-VM bearer — is what reaches "Graph".
+//! stdout, including a truncated SHA-256 FINGERPRINT of the `Authorization` header — never the
+//! header itself — so the demo can still show that the *injected* Graph token, and never the
+//! caller's own inter-VM bearer, is what reaches "Graph". A caller that knows the value it expects
+//! computes the same fingerprint and matches on it; anyone reading the log learns nothing they can
+//! replay.
 //!
 //! Two differences from the in-test fake, both required by the fact that this one is a process
 //! rather than a test fixture:
@@ -69,6 +72,38 @@ impl MockState {
 /// Build a response without unwrapping. A demo process that panics while
 /// building its own reply is a harness that fails with a stack trace instead of
 /// a diagnosis.
+/// A stable, non-reversible label for a credential — never the credential.
+///
+/// This fake used to print the `Authorization` header verbatim. It is fed
+/// synthetic bearers, so the exposure was low, but a fake that logs a
+/// credential is one misuse away from logging a real one: point it at a
+/// staging environment for five minutes and the token is in a terminal
+/// scrollback, a CI artifact, or a pasted bug report.
+///
+/// Deleting the line was the obvious fix and it is the wrong one. What the log
+/// is FOR is the demonstration this file's own docblock promises — that the
+/// *injected* upstream token, never the caller's front-door bearer, is what
+/// reaches "Graph" — and `scripts/harness.sh` asserts exactly that, in both
+/// directions, by grepping this output. A log that said only "present" would
+/// make the negative assertion ("the attacker's bearer never arrived")
+/// vacuously true, which is a test that cannot fail.
+///
+/// A truncated digest keeps both assertions exactly as strong as they were and
+/// carries nothing anyone can replay: the caller computes the same digest of
+/// the value it expects and greps for it.
+fn fingerprint(authorization: &str) -> String {
+    if authorization.is_empty() {
+        return "<none>".to_string();
+    }
+    let digest = openssl::hash::hash(
+        openssl::hash::MessageDigest::sha256(),
+        authorization.as_bytes(),
+    )
+    .expect("sha256");
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    format!("sha256:{}", &hex[..16])
+}
+
 fn response(status: StatusCode, body: &str) -> Response<Full<Bytes>> {
     let mut response = Response::new(Full::new(Bytes::copy_from_slice(body.as_bytes())));
     *response.status_mut() = status;
@@ -100,9 +135,16 @@ fn note_expectations(state: &MockState, method: &Method, path: &str, authorizati
     }
     let expected_authorization = format!("Bearer {}", state.expected_token);
     if authorization != expected_authorization {
+        // Fingerprints on BOTH sides. This line used to print the arrived
+        // header and the configured expected token verbatim, which leaked the
+        // fixture's own credential as well as the caller's — and it fires on
+        // exactly the mismatch a developer is most likely to paste into a bug
+        // report. The two fingerprints are still enough to see that they
+        // differ, which is the whole diagnostic.
         println!(
-            "[mock-graph][note] Authorization is {authorization:?}; the in-test fake asserts \
-             {expected_authorization:?} — answering anyway"
+            "[mock-graph][note] Authorization is {}; the in-test fake asserts {} — answering anyway",
+            fingerprint(authorization),
+            fingerprint(&expected_authorization)
         );
     }
     if path != CREATE_PATH && send_draft_id(path).is_none() {
@@ -132,7 +174,10 @@ async fn handle(
         .map(|collected| collected.to_bytes())
         .unwrap_or_default();
 
-    println!("[mock-graph] {method} {path}  Authorization: {authorization}");
+    println!(
+        "[mock-graph] {method} {path}  Authorization: {}",
+        fingerprint(&authorization)
+    );
     note_expectations(&state, &method, &path, &authorization);
 
     if let Some(send_id) = send_draft_id(&path) {
