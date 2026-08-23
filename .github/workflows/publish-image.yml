@@ -6,11 +6,12 @@ name: publish-image
 # Pull requests build but do NOT push. That validates the Containerfile on
 # every change without putting unreviewed images in the registry.
 #
-# Tagging is immutable-first. Every build publishes sha-<full-sha>, and that
-# is the tag deployments should reference. A moving `latest` is how you end up
-# unable to say what is actually running -- the Forge charts already carry
-# eight of them. Branch and semver tags are published as conveniences for
-# humans reading the package list, not for manifests to depend on.
+# Every build publishes sha-<full-sha>. That is the only tag that can tell you
+# exactly what is deployed, so prefer it in charts and manifests.
+#
+# `latest` tracks the default branch, via is_default_branch rather than a
+# branch name -- rust-slackbot-proxy is on `master`, the rest on `main`.
+# Semver tags come from `v*` git tags.
 
 on:
   push:
@@ -63,7 +64,7 @@ jobs:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           tags: |
             type=sha,format=long,prefix=sha-
-            type=ref,event=branch
+            type=raw,value=latest,enable={{is_default_branch}}
             type=ref,event=pr
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
