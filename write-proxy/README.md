@@ -37,6 +37,23 @@ The deployed RHAI supervisor rejects custom static keys as unclassified. Match t
 
 Provider values attached after the agent sandbox was created are delivered dynamically, but SSH-based `sandbox exec` processes do not inherit them. The deployed tool therefore reads an opaque `openshell:resolve:env:v1..._M365_WRITE_INTERVM_BEARER` marker from `/sandbox/.m365-write/intervm-placeholder` when the environment marker is absent. This marker is not the capability secret; the agent VM gateway resolves it only for the attached provider.
 
+## Local run without a Microsoft tenant
+
+`examples/mock_graph_server.rs` is a standalone fake of the two Graph calls above, so the proxy can be exercised end to end with no tenant, no delegated consent, and no network. It is not used by `cargo test` — the integration tests keep their own in-process mock — and it logs every request it receives, including the `Authorization` header, so a demo can show that the injected Graph token rather than the caller's inter-VM bearer is what reaches "Graph".
+
+```sh
+MOCK_LISTEN_ADDR=127.0.0.1:19094 cargo run --example mock_graph_server &
+GRAPH_API_BASE=http://127.0.0.1:19094 cargo run
+```
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MOCK_LISTEN_ADDR` | `127.0.0.1:19094` | Where the fake listens; point `GRAPH_API_BASE` here. |
+| `MOCK_DRAFT_ID_PREFIX` | `draft` | Prefix of the generated message ids. Ids are generated per request and the created draft is echoed back, so several scenarios can share one process. |
+| `MOCK_EXPECTED_TOKEN` | `graph-placeholder` | The upstream token the in-test fake expects. A mismatch is logged, never refused. |
+
+The fake refuses nothing but an unrouted path and never panics on an unexpected request: refusal is this proxy's job, and a mock that duplicated it would hide which component said no.
+
 ## Development
 
 ```sh
