@@ -142,6 +142,18 @@ async fn rejects_wrong_credentials_paths_methods_and_schema() {
             .status(),
         StatusCode::UNAUTHORIZED
     );
+    assert_eq!(
+        request(
+            proxy,
+            "POST",
+            "/v1.0/me/messages",
+            Some("wrong-secret"),
+            valid
+        )
+        .await
+        .status(),
+        StatusCode::UNAUTHORIZED
+    );
     // The retired custom header is refused: the token rides
     // Authorization: Bearer and nowhere else.
     let legacy = reqwest::Client::new()
@@ -153,6 +165,39 @@ async fn rejects_wrong_credentials_paths_methods_and_schema() {
         .await
         .unwrap();
     assert_eq!(legacy.status(), StatusCode::UNAUTHORIZED);
+    // Malformed shapes of the right credential are refusals too: a duplicate
+    // Authorization header, a lowercase scheme, an empty token, and a token
+    // past the length cap.
+    let duplicate = reqwest::Client::new()
+        .post(format!("http://{proxy}/v1.0/me/messages"))
+        .header("content-type", "application/json")
+        .header("authorization", "Bearer write-secret")
+        .header("authorization", "Bearer write-secret")
+        .body(valid.to_owned())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(duplicate.status(), StatusCode::UNAUTHORIZED);
+    for value in [
+        "bearer write-secret".to_string(),
+        "Bearer".to_string(),
+        "Bearer ".to_string(),
+        format!("Bearer {}", "a".repeat(513)),
+    ] {
+        let response = reqwest::Client::new()
+            .post(format!("http://{proxy}/v1.0/me/messages"))
+            .header("content-type", "application/json")
+            .header("authorization", value.clone())
+            .body(valid.to_owned())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            response.status(),
+            StatusCode::UNAUTHORIZED,
+            "authorization value {value:?}"
+        );
+    }
     assert_eq!(
         request(
             proxy,
