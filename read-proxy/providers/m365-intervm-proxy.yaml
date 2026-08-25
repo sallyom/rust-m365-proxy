@@ -6,8 +6,8 @@ credentials:
     description: Static bearer accepted by the integrations-VM Microsoft 365 proxy
     env_vars: [CLIMICROSOFT365_ACCESS_TOKEN]
     required: true
-    auth_style: header
-    header_name: X-M365-Read-Bearer
+    auth_style: bearer
+    header_name: authorization
     refresh:
       strategy: static
 discovery:
