@@ -45,14 +45,23 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
 }
 
 fn authenticated(request: &Request<Incoming>, expected: &[u8; 32]) -> bool {
-    let Some(value) = request
-        .headers()
-        .get("x-m365-read-bearer")
-        .and_then(|value| value.to_str().ok())
-    else {
+    // `Authorization: Bearer <token>` from the caller — the fleet convention. Exactly one
+    // Authorization header: a duplicate is a refusal, not a choice.
+    let mut values = request.headers().get_all("authorization").iter();
+    let (Some(value), None) = (values.next(), values.next()) else {
         return false;
     };
-    constant_time_eq(&sha256(value.trim().as_bytes()), expected)
+    let Ok(value) = value.to_str() else {
+        return false;
+    };
+    let Some(token) = value.strip_prefix("Bearer ") else {
+        return false;
+    };
+    let token = token.trim();
+    if token.is_empty() || token.len() > 512 {
+        return false;
+    }
+    constant_time_eq(&sha256(token.as_bytes()), expected)
 }
 
 fn log_denial(method: &Method, path: &str, reason: &str) {

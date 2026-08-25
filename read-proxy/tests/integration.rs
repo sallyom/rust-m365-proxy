@@ -78,7 +78,7 @@ async fn replaces_bearer_preserves_prefer_and_forwards_read() {
     let address = proxy(mock_graph().await).await;
     let response = reqwest::Client::new()
         .get(format!("http://{address}/v1.0/me/events?$top=10"))
-        .header("x-m365-read-bearer", "inter-vm-token")
+        .header("authorization", "Bearer inter-vm-token")
         .header("prefer", "outlook.timezone=UTC")
         .send()
         .await
@@ -105,11 +105,42 @@ async fn rejects_missing_bearer_and_writes() {
     assert_eq!(
         client
             .post(format!("http://{address}/v1.0/me/sendMail"))
-            .header("x-m365-read-bearer", "inter-vm-token")
+            .header("authorization", "Bearer inter-vm-token")
             .send()
             .await
             .unwrap()
             .status(),
         StatusCode::FORBIDDEN
     );
+    // The retired custom header and malformed Authorization shapes are refusals: the token
+    // rides Authorization: Bearer and nowhere else.
+    assert_eq!(
+        client
+            .get(format!("http://{address}/v1.0/me/messages"))
+            .header("x-m365-read-bearer", "inter-vm-token")
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED,
+        "retired header"
+    );
+    for value in [
+        "bearer inter-vm-token".to_string(),
+        "Bearer".to_string(),
+        "Bearer ".to_string(),
+        format!("Bearer {}", "a".repeat(513)),
+    ] {
+        assert_eq!(
+            client
+                .get(format!("http://{address}/v1.0/me/messages"))
+                .header("authorization", value.clone())
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::UNAUTHORIZED,
+            "authorization value {value:?}"
+        );
+    }
 }

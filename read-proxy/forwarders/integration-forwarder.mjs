@@ -9,7 +9,7 @@ const caFile = process.env.OPEN_SHELL_CA_FILE ??
   `${process.env.HOME}/.local/state/openshell/tls/ca.crt`;
 const ca = fs.readFileSync(caFile);
 const allowedHeaders = new Set([
-  'accept', 'prefer', 'consistencylevel', 'x-m365-read-bearer',
+  'accept', 'prefer', 'consistencylevel', 'authorization',
 ]);
 
 const server = http.createServer((request, response) => {
@@ -18,7 +18,7 @@ const server = http.createServer((request, response) => {
     response.writeHead(403).end();
     return;
   }
-  if (!request.headers['x-m365-read-bearer']) {
+  if (!request.headers.authorization) {
     response.writeHead(401).end();
     return;
   }
