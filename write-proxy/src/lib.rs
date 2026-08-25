@@ -10,6 +10,7 @@ use config::Config;
 use draft::Draft;
 use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
+use hyper::header::AUTHORIZATION;
 use hyper::{Method, Request, Response, StatusCode};
 use openssl::sha::sha256;
 
@@ -45,14 +46,23 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
 }
 
 fn authenticated(request: &Request<Incoming>, expected: &[u8; 32]) -> bool {
-    let Some(value) = request
-        .headers()
-        .get("x-m365-write-bearer")
-        .and_then(|value| value.to_str().ok())
-    else {
+    // `Authorization: Bearer <token>` from the front-proxy. Exactly one
+    // Authorization header: a duplicate is a refusal, not a choice.
+    let mut values = request.headers().get_all(AUTHORIZATION).iter();
+    let (Some(value), None) = (values.next(), values.next()) else {
         return false;
     };
-    constant_time_eq(&sha256(value.trim().as_bytes()), expected)
+    let Ok(value) = value.to_str() else {
+        return false;
+    };
+    let Some(token) = value.strip_prefix("Bearer ") else {
+        return false;
+    };
+    let token = token.trim();
+    if token.is_empty() || token.len() > 512 {
+        return false;
+    }
+    constant_time_eq(&sha256(token.as_bytes()), expected)
 }
 
 fn response(status: StatusCode, message: impl Into<Bytes>) -> Response<Full<Bytes>> {

@@ -106,7 +106,7 @@ async fn request(
         .header("content-type", "application/json")
         .body(body.to_owned());
     if let Some(token) = token {
-        builder = builder.header("x-m365-write-bearer", token);
+        builder = builder.header("authorization", format!("Bearer {token}"));
     }
     builder.send().await.unwrap()
 }
@@ -142,6 +142,17 @@ async fn rejects_wrong_credentials_paths_methods_and_schema() {
             .status(),
         StatusCode::UNAUTHORIZED
     );
+    // The retired custom header is refused: the token rides
+    // Authorization: Bearer and nowhere else.
+    let legacy = reqwest::Client::new()
+        .post(format!("http://{proxy}/v1.0/me/messages"))
+        .header("content-type", "application/json")
+        .header("x-m365-write-bearer", "write-secret")
+        .body(valid.to_owned())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(legacy.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(
         request(
             proxy,
