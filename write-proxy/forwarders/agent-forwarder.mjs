@@ -18,7 +18,7 @@ const server = http.createServer(async (request, response) => {
   try {
     const upstreamResponse = await fetch(upstream + request.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-m365-write-bearer': authorization.replace(/^Bearer\s+/i, '') },
+      headers: { 'content-type': 'application/json', authorization },
       body: Buffer.concat(chunks), signal: AbortSignal.timeout(35_000),
     });
     const body = Buffer.from(await upstreamResponse.arrayBuffer());

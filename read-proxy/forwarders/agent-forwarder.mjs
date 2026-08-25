@@ -14,7 +14,7 @@ const server = http.createServer(async (request, response) => {
     const headers = new Headers();
     const authorization = request.headers.authorization;
     if (typeof authorization === 'string') {
-      headers.set('x-m365-read-bearer', authorization.replace(/^Bearer\s+/i, ''));
+      headers.set('authorization', authorization);
     }
     for (const [name, value] of Object.entries(request.headers)) {
       if (allowedHeaders.has(name) && value !== undefined) {
