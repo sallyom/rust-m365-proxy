@@ -1,0 +1,87 @@
+name: PR checks
+
+on:
+  pull_request:
+    paths:
+      - read-proxy/Cargo.lock
+      - read-proxy/Cargo.toml
+      - read-proxy/Containerfile
+      - read-proxy/rust-toolchain*
+      - read-proxy/src/**
+      - read-proxy/tests/**
+      - read-proxy/forwarders/**
+      - write-proxy/Cargo.lock
+      - write-proxy/Cargo.toml
+      - write-proxy/Containerfile
+      - write-proxy/rust-toolchain*
+      - write-proxy/src/**
+      - write-proxy/tests/**
+      - write-proxy/examples/**
+      - write-proxy/forwarders/**
+      - .github/workflows/ci.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_VERSION: 1.89.0
+
+jobs:
+  rust:
+    name: Rust checks (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - read-proxy
+          - write-proxy
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install native build dependencies
+        run: sudo apt-get update && sudo apt-get install --yes libssl-dev pkg-config
+        working-directory: .
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
+        working-directory: .
+
+      - name: Check formatting
+        run: cargo +"$RUST_VERSION" fmt --all -- --check
+
+      - name: Lint
+        run: cargo +"$RUST_VERSION" clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo +"$RUST_VERSION" test --locked --all-targets
+
+      - name: Build release binary
+        run: cargo +"$RUST_VERSION" build --locked --release
+
+  containers:
+    name: Build ${{ matrix.project }} image
+    needs: rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - read-proxy
+          - write-proxy
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: docker build --file "${{ matrix.project }}/Containerfile" --tag "local/m365-${{ matrix.project }}:ci" "${{ matrix.project }}"
