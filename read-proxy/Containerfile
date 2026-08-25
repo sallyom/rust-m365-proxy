@@ -5,8 +5,12 @@ COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 RUN cargo build --release
 
-FROM registry.access.redhat.com/hi/core-runtime:latest-openssl
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
+RUN microdnf install -y openssl-libs iproute shadow-utils tar util-linux && \
+    microdnf clean all && \
+    useradd --uid 1001 --create-home --shell /bin/bash sandbox && \
+    install -d -o sandbox -g sandbox /sandbox
 COPY --chmod=0755 --from=builder /build/target/release/proxy-m365 /sandbox/proxy-m365
-USER 1001
+USER sandbox
 EXPOSE 18080
 ENTRYPOINT ["/sandbox/proxy-m365"]
